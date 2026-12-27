@@ -1,0 +1,84 @@
+<!doctype html><meta charset="utf-8">
+<html data-folia-xr-360="player"><head><style id="folia-xr-atlas"></style></head><body>
+<div data-testid="player-visual-surface" data-folia-xr-pass><div data-visualizer-style="lumiere"><div id="mount"></div></div></div>
+<pre id="status">PENDING</pre><script>
+window.onerror=(msg)=>document.querySelector('pre').textContent=String(msg);
+</script><script type="module">
+try{
+ const {xrSurface,xrSplitPixi,U}=await import('/assets/createLumierePixiRuntime-C5g9r8aK.js');
+ const pixi=(await import('/assets/lib-CpHHBena.js')).t;
+ const host=document.getElementById('mount'),html=document.documentElement;
+ function check(ok,msg){if(!ok)throw Error(msg)}
+ const app=new pixi.Application();
+ await app.init({width:96,height:64,autoStart:false,sharedTicker:false,backgroundAlpha:0,preference:'webgl',preserveDrawingBuffer:true});
+ host.append(app.canvas);
+ function rect(x,color){const g=new pixi.Graphics().rect(x,0,20,60).fill(color);app.stage.addChild(g);return g}
+ const graphics=rect(0,0xff0000),text=rect(30,0x00ff00),front=rect(60,0x0000ff),border=rect(83,0xffffff);
+ const runtime={app,options:{host},credits:{},overlayLayer:border,darkField:{},
+  sceneCache:[{unit:{scene:{graphics,text,front}}}]};
+ const sky=()=>document.querySelector('[data-xr-sky]');
+ const draw=()=>app.renderer.render(app.stage);
+ const pixel=(canvas,x)=>{
+  const buf=document.createElement('canvas').getContext('2d');buf.drawImage(canvas,0,0);
+  return buf.getImageData(x,10,1,1).data;
+ };
+ xrSplitPixi(runtime);draw();
+ check(sky()&&pixel(sky(),8)[0]>240&&pixel(sky(),65)[2]>240&&pixel(sky(),35)[1]<50,'sky split');
+ check(!pixel(app.canvas,8)[3]&&pixel(app.canvas,35)[1]>240&&!pixel(app.canvas,65)[3],'foreground split');
+ check(!pixel(app.canvas,90)[3]&&pixel(sky(),90)[0]<50,"border");check(graphics.renderable&&front.renderable&&text.renderable,'restore');
+ html.setAttribute('data-folia-xr-passthrough','true');await Promise.resolve();draw();
+ check(!sky()&&!pixel(app.canvas,8)[3]&&pixel(app.canvas,35)[1]>240,'pass');
+ html.removeAttribute('data-folia-xr-passthrough');draw();check(sky(),'toggle');
+ const composite=document.createElement('canvas');
+ composite.width=96;composite.height=64;
+ const c=composite.getContext('2d',{willReadFrequently:true});
+ let scans=0;
+ function whiteFrame(){
+  const data=c.getImageData(0,0,96,64).data;
+  let n=0;
+  for(let i=0;i<data.length;i+=4)if(data[i]>=245&&data[i+1]>=245&&data[i+2]>=245&&data[i+3]>=245)n++;
+  return n>=.9*96*64;
+ }
+ c.fillStyle='#fff';c.fillRect(0,0,96,64);check(whiteFrame(),'white positive control');
+ for(const kind of ['flare-cut','focus-pull','lights-out']){
+  const cue={paragraphs:[{startTime:0,endTime:5,transitionOut:{kind,startTime:4,endTime:5}},{startTime:5,endTime:10}]};
+  for(let frame=0;frame<=120;frame++){
+   const time=4+frame/60;
+   const normal=U(cue,time,true,false),xr=U(cue,time,true,true);
+   check(JSON.stringify(normal)===JSON.stringify(xr),'cue changed');
+   check(xr.layers.every(l=>Number.isFinite(l.alpha+l.scale+l.blur)),'cue nonfinite');
+
+   const opacity=Math.min(1,xr.layers.reduce((total,l)=>total+l.alpha,0));
+
+
+  graphics.alpha=opacity;
+  text.alpha=opacity;
+  draw();
+  c.clearRect(0,0,96,64);c.drawImage(sky(),0,0);c.drawImage(app.canvas,0,0);
+  check(!whiteFrame(),'white '+kind+' '+frame);scans++;
+  if(kind!=='flare-cut')continue;
+  check(pixel(sky(),8)[0]>140&&pixel(sky(),8)[1]<30&&pixel(sky(),8)[2]<30,'scene discontinuity');
+  check(pixel(app.canvas,35)[3]>145&&!pixel(app.canvas,8)[3],'foreground discontinuity');
+ }
+ graphics.alpha=1;text.alpha=1;
+ }
+ check(scans===363,'scan count');
+ runtime.xrClose();draw();check(!sky()&&pixel(app.canvas,8)[0]>240,'close');
+ const {xrBind}=await import('/assets/FoliumMountHost-DB2nlHoC.js');
+ const surface={transparent:false,hostBackground:true},api=xrSurface(surface);
+ check(api===xrSurface(surface),'identity');
+ const shadow=document.createElement('div');host.appendChild(shadow);
+ const inner=document.createElement('div');shadow.attachShadow({mode:'open'}).appendChild(inner);
+ const dispose=[];
+ const bound=xrBind(inner,{getSurface:()=>api,onDispose:fn=>dispose.push(fn)});
+ const wrapped=bound.getSurface();
+ check(wrapped===bound.getSurface()&&wrapped.hostBackground&&Object.isFrozen(wrapped),'bound surface');
+ const mounted=wrapped.mountPanorama();
+ check(mounted.present(app.canvas)&&sky()&&dispose.length===1,'shadow');
+ dispose.pop()();check(!sky()&&!mounted.active,'mounted cleanup');
+ const client=api.mountPanorama(host);check(client.present(app.canvas)&&sky(),'generic');
+ host.parentNode.setAttribute('inert','');await Promise.resolve();
+ check(!sky()&&!client.active,'inert');client.close();app.destroy();
+ document.querySelector('pre').textContent='PIXI_PASS graphics=sky text=foreground front=sky passthrough=1 restore=1 generic=1 inert=1 cleanup=1 border=hidden frames=363 cues=363 whiteFrames=0 whiteControl=1 shadow=1 dispose=1';
+}catch(e){document.querySelector('pre').textContent=String(e.stack||e)}
+</script></body></html>

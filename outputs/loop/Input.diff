@@ -1,0 +1,56 @@
+--- a/FrameLoop.h
++++ b/FrameLoop.h
+@@ -46,6 +46,9 @@
+             if(!s.valid)continue;
+             if(pick<0||i==selected)pick=i;
+         }
++        // A deliberate wheel gesture should win over an idle hover.
++        if(pick>=0&&std::abs(samples[pick].wheel)<=.16f)
++            for(int i=0;i<4;i++)if(samples[i].valid&&std::abs(samples[i].wheel)>.16f){pick=i;break;}
+         for(int i=0;i<4;i++)if(samples[i].valid&&samples[i].down&&!last[i])pick=i;
+         if(held>=0){
+             pick=held;
+@@ -63,7 +66,8 @@
+             }
+         }
+         selected=pick;
+-        for(int i=0;i<4;i++)last[i]=samples[i].valid&&samples[i].down;
++        // A lost pose is not a release. Require a valid up before rearming.
++        for(int i=0;i<4;i++)if(samples[i].valid)last[i]=samples[i].down;
+     }
+ };
+ struct Loop {
+@@ -123,20 +127,29 @@
+         if(XR_FAILED(xrLocateSpace(h.space,base,time,&loc))||(loc.locationFlags&valid)!=valid)return {};
+         XrActionStateGetInfo get{};get.type=XR_TYPE_ACTION_STATE_GET_INFO;
+         get.subactionPath=h.path;
+-        auto analog=[&](XrAction action){
++        auto analog=[&](XrAction action,float& out){
+             XrActionStateFloat value{};value.type=XR_TYPE_ACTION_STATE_FLOAT;
+             get.action=action;
+-            return action&&XR_SUCCEEDED(xrGetActionStateFloat(session,&get,&value))&&value.isActive?value.currentState:0.f;
++            if(!action||XR_FAILED(xrGetActionStateFloat(session,&get,&value))||
++               !value.isActive||!std::isfinite(value.currentState))return false;
++            out=value.currentState;
++            return true;
+         };
+         bool pressed=false;
+-        if(h.pinch)pressed=analog(actions.pinch)>(input.last[i]?.55f:.75f);
++        float wheel=0;
++        if(h.pinch){
++            float strength;
++            if(!analog(actions.pinch,strength))return {};
++            pressed=strength>(input.last[i]?.55f:.75f);
++        }
+         else {
+             XrActionStateBoolean b{};b.type=XR_TYPE_ACTION_STATE_BOOLEAN;
+             get.action=actions.select;
+             if(!actions.select||XR_FAILED(xrGetActionStateBoolean(session,&get,&b))||!b.isActive)return {};
+             pressed=b.currentState;
++            analog(actions.scroll,wheel);
+         }
+-        return {true,pressed,h.pinch?0:analog(actions.scroll),local(loc.pose)};
++        return {true,pressed,wheel,local(loc.pose)};
+     }
+     bool draw(){
+         if(!bound||eye>=2)return false;

@@ -1,0 +1,75 @@
+<!doctype html><meta charset="utf-8"><style id="folia-xr-atlas"></style>
+<div data-testid="player-visual-surface"><div data-folia-xr-pass><div data-visualizer-style="sonnet"><div id="host"></div></div></div></div>
+<pre id="status">PENDING</pre>
+<script type="module">
+try{
+ const result=[],host=document.querySelector('#host'),root=document.documentElement;
+ function check(cond,msg){if(!cond)throw new Error(msg)}
+ const pixi=(await import('/assets/lib-CpHHBena.js')).t;
+ const app=new pixi.Application();
+ await app.init({width:96,height:64,backgroundAlpha:0,autoStart:false,sharedTicker:false,preference:'webgl',preserveDrawingBuffer:true});
+ host.append(app.canvas);
+ const sky=()=>document.querySelector('[data-xr-sky]');
+ const buf=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+ function sample(canvas,x){buf.clearRect(0,0,100,80);buf.drawImage(canvas,0,0);return buf.getImageData(x,15,1,1).data;}
+ function layers(source,id){
+  check(sky()&&sample(sky(),5)[0]>245&&sample(sky(),65)[2]>245,id+' ambient');
+  check(sample(sky(),35)[1]<20,id+' text leaked');
+  check(sample(source,5)[3]===0&&sample(source,65)[3]===0&&sample(source,35)[1]>245,id+' foreground');
+ }
+ for(const [kind,url] of Object.entries(MODULES)){
+  const mod=await import('/assets/'+url);
+  host.parentElement.dataset.visualizerStyle=kind.toLowerCase();
+  if(kind==='Fume'){
+   const d=document.createElement('canvas');host.append(d);
+   const f=d.getContext('2d'),layer=mod.xrFume(d);
+   const draw=()=>{f.setTransform(2,0,0,2,0,0);f.clearRect(0,0,150,75);f.fillStyle='red';f.fillRect(0,0,10,20);f.fillStyle='blue';f.fillRect(30,0,10,20);layer.split(f);check(f.getTransform().a===2,'camera');f.fillStyle='lime';f.fillRect(15,0,10,20)};
+   draw();layers(d,kind);
+   root.setAttribute('data-folia-xr-passthrough','');await Promise.resolve();draw();
+   check(!sky()&&sample(d,5)[3]===0&&sample(d,35)[1]>245,'Fume pass');
+   root.removeAttribute('data-folia-xr-passthrough');layer.close();d.remove();result.push(kind);continue;
+  }
+  const rect=(x,color)=>new pixi.Graphics().rect(x,0,20,60).fill(color);
+  const red=rect(0,0xff0000),blue=rect(60,0x0000ff),green=rect(30,0x00ff00);
+  const shot=new pixi.Container(),scene=new pixi.Container();
+  app.stage.addChild(scene);scene.addChild(red,shot);shot.addChild(blue,green);
+  let runtime={app,options:{host},sceneCache:[{container:scene,shots:[{container:shot,mgLayer:blue,blocks:{container:blue},images:{}}]}],creditsLayer:{},inkFlash:{},overlay:{}};
+  if(kind==='Hanabi'){
+   const partition=mod.testPartition([{fireworksHolder:blue,text:{glyphs:green}}]);
+   Object.assign(runtime,{sky:{view:red},credits:{},sceneCache:[{scene:{xrPartition:partition}}]});
+  }
+  const original=app.renderer.render;
+  const close=mod.xrInstallScene(runtime,kind);
+  const draw=()=>app.renderer.render({container:app.stage});
+  draw();layers(app.canvas,kind);
+  root.setAttribute('data-folia-xr-passthrough','');await Promise.resolve();draw();
+  check(!sky()&&!sample(app.canvas,5)[3]&&!sample(app.canvas,65)[3]&&sample(app.canvas,35)[1]>245,kind+' pass');
+  root.removeAttribute('data-folia-xr-passthrough');draw();layers(app.canvas,kind);
+  host.parentElement.setAttribute('inert','');await Promise.resolve();draw();
+  check(!sky()&&sample(app.canvas,5)[0]>245,kind+' inert');
+  host.parentElement.removeAttribute('inert');draw();layers(app.canvas,kind);
+  close();close();check(!sky()&&original===app.renderer.render&&red.renderable&&blue.renderable&&green.renderable,kind+' cleanup');
+  app.stage.removeChild(scene);scene.destroy({children:true});result.push(kind);
+ }
+ const {xrSurface}=await import('/assets/VisualizerFume-nifnKc8d.js');
+ const {xrBind}=await import('/assets/FoliumMountHost-DB2nlHoC.js');
+ host.parentElement.dataset.visualizerStyle='mod:test:sample';
+ const parent=document.createElement('div');host.append(parent);
+ const skyApi=xrSurface({transparent:false}),disposers=[];
+ const bound=xrBind(parent,{getSurface:()=>skyApi,onDispose:fn=>disposers.push(fn)});
+ const bg=document.createElement('canvas'),fg=document.createElement('canvas');
+ parent.append(bg,fg);
+ const paint=bg.getContext('2d');paint.fillStyle='red';paint.fillRect(0,0,30,30);
+ const tick=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ await tick();check(!sky(),'unmarked rejected');
+ bg.dataset.layer='background';await tick();
+ check(sky()&&sample(sky(),5)[0]>245&&bg.style.visibility==='hidden'&&!fg.style.visibility,'legacy split');
+ root.setAttribute('data-folia-xr-passthrough','');await tick();
+ check(!sky()&&bg.style.visibility==='hidden','legacy passthrough');
+ root.removeAttribute('data-folia-xr-passthrough');await tick();
+ const explicit=bound.getSurface().mountPanorama();
+ check(!bg.style.visibility&&explicit.present(bg)&&document.querySelectorAll('[data-xr-sky]').length===1,'legacy override');
+ disposers.forEach(fn=>fn());await tick();check(!sky(),'legacy cleanup');
+ result.push('DOM');app.destroy();document.querySelector('pre').textContent='SCENE_PASS '+result.join(' ')+' rgb=separated passthrough=1 cleanup=1';
+}catch(e){document.querySelector('pre').textContent=e.stack||String(e)}
+</script>

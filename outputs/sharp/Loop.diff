@@ -1,0 +1,32 @@
+--- a/Loop.cpp
++++ b/Loop.cpp
+@@ -1,3 +1,4 @@
++#include "Sky.h"
+ #include "FrameLoop.h"
+ #include "FrameAudit.h"
+ #include <time.h>
+@@ -5,7 +6,7 @@
+ static thread_local folia::Loop loop;
+ extern "C" JNIEXPORT jboolean JNICALL Java_top_izuna_foliamajor_FramePort_start(JNIEnv* env,jclass,jobject activity){
+     if(loop.bound)return false;
+-    loop={};audit={};
++    loop={};audit={};detailSky={};
+     loop.env=env;
+     loop.activity=env->NewGlobalRef(activity);
+     if(loop.activity)loop.bound=foliaWallBind(env,activity);
+@@ -42,6 +43,7 @@
+     return result;
+ }
+ extern "C" JNIEXPORT void GL_APIENTRY fwPanel(GLenum mode,GLint first,GLsizei count){
++    if(mode==GL_TRIANGLES&&first==0&&count==3&&detailSky.triangle())return;
+     // Folia's panel is the only 65-pair strip; preserve the atlas/fullscreen passes.
+     if(mode==GL_TRIANGLE_STRIP&&first==0&&count==130&&loop.bound){
+         audit.strips++;
+@@ -51,6 +53,7 @@
+ }
+ extern "C" JNIEXPORT EGLBoolean EGLAPIENTRY fwContext(EGLDisplay d,EGLSurface draw,EGLSurface read,EGLContext ctx){
+     if(loop.bound&&ctx==EGL_NO_CONTEXT&&eglGetCurrentContext()!=EGL_NO_CONTEXT)loop.close();
++    if(ctx==EGL_NO_CONTEXT)detailSky={};
+     return eglMakeCurrent(d,draw,read,ctx);
+ }
+ 

@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8">
+<style>*{margin:0}article,nav{position:absolute;width:296px;height:240px}nav{top:720px;width:600px;height:60px}</style>
+<div class="lattice-root"><nav></nav></div><pre id="result">FAIL</pre>
+<script>window.addEventListener("load",()=>parent.postMessage(document.getElementById("result").textContent,"*"));
+const api=GEOMETRY;
+const root=document.querySelector('.lattice-root'),nav=document.querySelector('nav');
+document.getElementById("result").textContent=innerWidth+"x"+innerHeight;if(innerWidth!==1280||innerHeight!==800)throw Error(innerWidth+' x '+innerHeight);
+for(let i=0;i<12;i++){
+ const el=document.createElement('article');el.className='lattice-poster';
+ el.style.left=(i%4*300+2)+'px';el.style.top=(Math.floor(i/4)*240)+'px';root.append(el);
+}
+const read=()=>api.collect(nav,2560,1600);
+let records=read();
+if(!records||records.length!==78||read().join()!=records.join())throw Error('static');
+const first=document.querySelector('article');
+first.classList.add('changed');
+const delta=read().map((v,i)=>v-records[i]);
+if(delta[7]!==1||delta.reduce((a,b)=>a+b,0)!==1)throw Error('dirty');
+first.style.left='10px';
+if(read()!==null)throw Error('overlap');
+api.close();
+document.getElementById('result').textContent='DOM_PASS '+records.join(',');
+</script>

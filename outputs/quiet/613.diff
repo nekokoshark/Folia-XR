@@ -1,0 +1,415 @@
+--- outputs/loop/XRActivity.java
++++ outputs\quiet\XRActivity.java
+@@ -56,6 +56,35 @@
+     private static final int XR_READY = 103;
+     private static final Semaphore sessionLock = new Semaphore(1);
+     private boolean active;
++    // Published to the render thread: outside, paused, playing, hidden.
++    private volatile int quietMode;
++
++    private void quietToggleXR() {
++        final long token = session;
++        ui.post(() -> {
++            if (!active || stopping || !immersive || token == 0 || token != session || quietMode < 2) return;
++            cancelTouch();
++            resetTargets();
++            setQuietMode(quietMode == 3 ? (state.optBoolean("playing") ? 2 : 1) : 3);
++            dirty = true;
++            nextRead = 0L;
++            Log.i(TAG, quietMode == 3 ? "Controls hidden" : "Controls visible");
++        });
++    }
++
++    private void setQuietMode(int mode) {
++        boolean changed = (mode == 3) != (quietMode == 3);
++        quietMode = mode;
++        if (!changed || web == null) return;
++        // Fallback for unsplit WebView frames: leave the visual subtree intact.
++        web.evaluateJavascript(mode == 3 ?
++            "(()=>{const s=document.createElement('style');s.id='xr-quiet';" +
++            "const v='[data-testid=player-visual-surface]';" +
++            "s.textContent='html[data-folia-xr-360=player] body:has('+v+') *:not('+v+','+v+' *):not(:has('+v+')){opacity:0!important;pointer-events:none!important;transition:none!important}';" +
++            "document.head.append(s)})()" :
++            "document.getElementById('xr-quiet')?.remove()", null);
++    }
++
+     private boolean allowCopy;
+     private final float[] barData;
+     private boolean barMoved;
+@@ -332,6 +361,7 @@
+             requestNextPermission();
+             return;
+         }
++        if (quietMode == 3 && ((i >= 0 && i <= 3) || i == 8)) return;
+         if (this.gpu != null && !this.gpu.gate.ready()) {
+             cancelTouch();
+             return;
+@@ -1014,7 +1044,7 @@
+         this.copying = false;
+         this.reading = false;
+         this.split = false;
+-        this.immersive = false;
++        setQuietMode(0); this.immersive = false;
+         this.readStart = 0L;
+         this.copyStart = 0L;
+         stopWatching();
+@@ -1110,7 +1140,7 @@
+             this.renderFail = 0;
+             this.displayFail = 0;
+             this.split = false;
+-            this.immersive = false;
++            setQuietMode(0); this.immersive = false;
+             this.allowCopy = true;
+             this.missingMarker = 0L;
+             this.waitingSince = 0L;
+@@ -1340,11 +1370,11 @@
+         if (jSONObject == null) {
+             jSONObject = new JSONObject();
+         }
+-        if (jSONObject.has("view") && (!jSONObject.has("xrSource") || !jSONObject.has("xrLine") || jSONObject.optInt("xrSpace") != 11 || jSONObject.optBoolean("xrLegacy"))) {
++        if (jSONObject.has("view") && (!jSONObject.has("xrSource") || !jSONObject.has("xrLine") || jSONObject.optInt("xrSpace") != 12 || jSONObject.optBoolean("xrLegacy"))) {
+             if (this.immersive && !this.refreshingBridge && (webView = this.web) != null && webView.getUrl() != null && this.web.getUrl().startsWith("https://localhost/")) {
+                 this.refreshingBridge = true;
+                 Log.i(TAG, "Capture source: UPDATE");
+-                this.web.evaluateJavascript("// SPDX-License-Identifier: AGPL-3.0-only\n// Called once by the Activity when an older XR bridge is still in control.\n(()=>{\n    if(location.hostname!==\"localhost\" || window.__foliaXRRefreshing)return;\n    const snapshot=window.__foliaXRState?.(false,false,true,true,1);\n    // Refresh any earlier revision of the XR bridge and its cached scripts.\n    if(!snapshot || (snapshot.xrSpace===11 && \"xrSource\" in snapshot && Number.isInteger(snapshot.xrLine) &&\n            typeof window.__foliaXRTargets===\"function\"))return;\n    window.__foliaXRRefreshing=true;\n    let reloading=false;\n    const reload=()=>{\n        if(reloading)return;\n        reloading=true;\n        location.reload();\n    };\n    const worker=navigator.serviceWorker;\n    if(!worker?.controller){reload();return}\n    worker.addEventListener(\"controllerchange\",reload,{once:true});\n    // The worker may have finished updating before the bridge was probed.\n    setTimeout(reload,6000);\n    worker.getRegistration(\"/\").then(reg=>reg?.update()).catch(()=>{});\n})();\n", null);
++                this.web.evaluateJavascript("// SPDX-License-Identifier: AGPL-3.0-only\n// Called once by the Activity when an older XR bridge is still in control.\n(()=>{\n    if(location.hostname!==\"localhost\" || window.__foliaXRRefreshing)return;\n    const snapshot=window.__foliaXRState?.(false,false,true,true,1);\n    // Refresh any earlier revision of the XR bridge and its cached scripts.\n    if(!snapshot || (snapshot.xrSpace===12 && \"xrSource\" in snapshot && Number.isInteger(snapshot.xrLine) &&\n            typeof window.__foliaXRTargets===\"function\"))return;\n    window.__foliaXRRefreshing=true;\n    let reloading=false;\n    const reload=()=>{\n        if(reloading)return;\n        reloading=true;\n        location.reload();\n    };\n    const worker=navigator.serviceWorker;\n    if(!worker?.controller){reload();return}\n    worker.addEventListener(\"controllerchange\",reload,{once:true});\n    // The worker may have finished updating before the bridge was probed.\n    setTimeout(reload,6000);\n    worker.getRegistration(\"/\").then(reg=>reg?.update()).catch(()=>{});\n})();\n", null);
+                 this.waitingSince = SystemClock.uptimeMillis();
+             }
+             jSONObject = new JSONObject();
+@@ -1386,6 +1416,8 @@
+             }
+         }
+         this.state = jSONObject2;
++        setQuietMode(!active || !"player".equals(state.optString("view")) ? 0 :
++            quietMode == 3 ? 3 : state.optBoolean("playing") ? 2 : 1);
+         if (z2) {
+             prepareTransition(SystemClock.uptimeMillis(), jSONObject2.optBoolean("split"));
+         }
+@@ -1449,6 +1481,7 @@
+ 
+     public void onPause() {
+         this.active = false;
++        setQuietMode(0);
+         Choreographer.getInstance().removeFrameCallback(this.pulse);
+         cancelTouch();
+         stopWatching();
+@@ -1501,3 +1534,4 @@
+         super.setRequestedOrientation(0);
+     }
+ }
++
+--- outputs/sharp/Loop.cpp
++++ outputs\quiet\Loop.cpp
+@@ -4,9 +4,11 @@
+ #include <time.h>
+ static thread_local folia::Audit audit;
+ static thread_local folia::Loop loop;
++#include "Quiet.h"
+ extern "C" JNIEXPORT jboolean JNICALL Java_top_izuna_foliamajor_FramePort_start(JNIEnv* env,jclass,jobject activity){
+     if(loop.bound)return false;
+     loop={};audit={};detailSky={};
++    quiet={};quiet.bind(env,activity);
+     loop.env=env;
+     loop.activity=env->NewGlobalRef(activity);
+     if(loop.activity)loop.bound=foliaWallBind(env,activity);
+@@ -18,7 +20,7 @@
+ }
+ extern "C" JNIEXPORT XrResult XRAPI_CALL fwAction(XrActionSet set,const XrActionCreateInfo* info,XrAction* out){
+     auto result=xrCreateAction(set,info,out);
+-    if(loop.bound&&XR_SUCCEEDED(result))loop.actions.action(*info,*out);
++    if(loop.bound&&XR_SUCCEEDED(result)){loop.actions.action(*info,*out);quiet.action(*info,*out);}
+     return result;
+ }
+ extern "C" JNIEXPORT XrResult XRAPI_CALL fwSpace(XrSession sess,const XrActionSpaceCreateInfo* info,XrSpace* out){
+@@ -47,6 +49,7 @@
+     // Folia's panel is the only 65-pair strip; preserve the atlas/fullscreen passes.
+     if(mode==GL_TRIANGLE_STRIP&&first==0&&count==130&&loop.bound){
+         audit.strips++;
++        if(quiet.hidden&&quiet.skip())return;
+         if(loop.draw()){audit.wall++;return;}
+     }
+     glDrawArrays(mode,first,count);
+--- /dev/null
++++ outputs\quiet\Quiet.h
+@@ -0,0 +1,84 @@
++#include "Gesture.h"
++struct Quiet {
++    Gesture gesture{};
++    XrPath paths[2]{};
++    XrAction grip{};
++    jfieldID mode{};
++    jmethodID toggle{};
++    bool hidden=false,block=false;
++    void bind(JNIEnv* e,jobject activity){
++        auto c=e->GetObjectClass(activity);
++        mode=e->GetFieldID(c,"quietMode","I");
++        toggle=e->GetMethodID(c,"quietToggleXR","()V");
++        e->DeleteLocalRef(c);
++    }
++    void action(const XrActionCreateInfo& info,XrAction a){
++        if(!strcmp(info.actionName,"move_panel"))grip=a;
++        if((a==grip||a==loop.actions.select||a==loop.actions.pinch)&&
++           info.countSubactionPaths==2&&info.subactionPaths){
++            paths[0]=info.subactionPaths[0];paths[1]=info.subactionPaths[1];
++        }
++    }
++    void sync(XrSession s,XrResult status){
++        int state=loop.env->GetIntField(loop.activity,mode);
++        hidden=state==3;
++        block=hidden;
++        if(!state||status!=XR_SUCCESS||!paths[0]||!paths[1]||paths[0]==paths[1]){
++            gesture={};return;
++        }
++        int buttons[2]={-1,-1};
++        float pinch[2]={-1,-1};
++        for(int i=0;i<2;i++){
++            XrActionStateGetInfo q{};q.type=XR_TYPE_ACTION_STATE_GET_INFO;q.subactionPath=paths[i];
++            auto read=[&](XrAction a){
++                XrActionStateBoolean b{};b.type=XR_TYPE_ACTION_STATE_BOOLEAN;q.action=a;
++                if(!a||xrGetActionStateBoolean(s,&q,&b)!=XR_SUCCESS||!b.isActive)return -1;
++                return b.currentState?1:0;
++            };
++            int t=read(loop.actions.select),g=read(grip);
++            if(t>=0&&g>=0)buttons[i]=t+2*g;
++            XrActionStateFloat f{};f.type=XR_TYPE_ACTION_STATE_FLOAT;q.action=loop.actions.pinch;
++            if(q.action&&xrGetActionStateFloat(s,&q,&f)==XR_SUCCESS&&f.isActive)pinch[i]=f.currentState;
++        }
++        bool fire=gesture.step(buttons[0],buttons[1],pinch[0],pinch[1]);
++        if(fire&&state>=2)loop.env->CallVoidMethod(loop.activity,toggle);
++        for(auto& p:gesture.pair)block|=p.held;
++    }
++    GLint program=0,view=-1,bar=-1,row=-1,caption=-1,pointer=-1;
++    bool skip(){
++        GLint id=0;glGetIntegerv(GL_CURRENT_PROGRAM,&id);
++        if(!id)return false;
++        if(program!=id){
++            program=id;
++            view=glGetUniformLocation(id,"viewSize");bar=glGetUniformLocation(id,"barPass");
++            row=glGetUniformLocation(id,"rowPose");caption=glGetUniformLocation(id,"caption");
++            pointer=glGetUniformLocation(id,"pointer");
++        }
++        GLfloat size[4]{},pose[4]{};GLint moved=0,sub=0;
++        if(view>=0)glGetUniformfv(id,view,size);
++        if(row>=0)glGetUniformfv(id,row,pose);
++        if(bar>=0)glGetUniformiv(id,bar,&moved);
++        if(caption>=0)glGetUniformiv(id,caption,&sub);
++        if(pointer>=0)glUniform4f(pointer,0,0,0,0);
++        return moved>0||(size[0]>0&&pose[0]<=0&&!sub);
++    }
++};
++static thread_local Quiet quiet;
++extern "C" JNIEXPORT XrResult XRAPI_CALL fwSync(XrSession s,const XrActionsSyncInfo* info){
++    auto r=xrSyncActions(s,info);
++    if(loop.bound)quiet.sync(s,r);
++    return r;
++}
++extern "C" JNIEXPORT XrResult XRAPI_CALL fwBool(XrSession s,const XrActionStateGetInfo* q,XrActionStateBoolean* out){
++    auto r=xrGetActionStateBoolean(s,q,out);
++    if(r==XR_SUCCESS&&loop.bound&&quiet.block&&(q->action==loop.actions.select||q->action==quiet.grip))
++        out->currentState=out->changedSinceLastSync=XR_FALSE;
++    return r;
++}
++extern "C" JNIEXPORT XrResult XRAPI_CALL fwFloat(XrSession s,const XrActionStateGetInfo* q,XrActionStateFloat* out){
++    auto r=xrGetActionStateFloat(s,q,out);
++    if(r==XR_SUCCESS&&loop.bound&&quiet.block&&q->action==loop.actions.pinch){
++        out->currentState=0;out->changedSinceLastSync=XR_FALSE;
++    }
++    return r;
++}
+--- /dev/null
++++ outputs\quiet\Gesture.h
+@@ -0,0 +1,24 @@
++#pragma once
++struct Gesture {
++    struct Pair {
++        bool armed=false,held=false;
++        bool step(bool valid,bool a,bool b){
++            if(!valid){armed=held=false;return false;}
++            if(!a&&!b){armed=true;held=false;}
++            if(!armed||!a||!b)return false;
++            armed=false;held=true;return true;
++        }
++    } pair[3];
++    bool closed[2]{};
++    // bits 0/1: trigger/grip, -1 denotes inactive.
++    bool step(int left,int right,float l,float r){
++        bool busy=false;
++        for(auto& p:pair)busy|=p.held;
++        bool fire=pair[0].step(left>=0,left&1,left&2);
++        fire|=pair[1].step(right>=0,right&1,right&2);
++        closed[0]=l>=(closed[0]?.55f:.75f);
++        closed[1]=r>=(closed[1]?.55f:.75f);
++        fire|=pair[2].step(l>=0&&r>=0,closed[0],closed[1]);
++        return fire&&!busy;
++    }
++};
+--- /dev/null
++++ outputs\quiet\Visual.py
+@@ -0,0 +1,103 @@
++import subprocess
++def web(z,changes,p,sha,once):
++ prefix='assets/public/assets/'
++ host=Path('outputs/mods/SurfaceHost.js').read_text(encoding='utf8')
++ def asset(stem):
++  return next(n for n in z.namelist() if n.startswith(prefix+stem+'-') and n.endswith('.js'))
++ def read(stem):return z.read(asset(stem)).decode()
++ def put(stem,s):
++  subprocess.run(['node','--input-type=module','--check'],input=s.encode(),check=True)
++  changes[asset(stem)]=s.encode()
++ def replace(a,b):
++  nonlocal t
++  t=once(t,a,b)
++ t=read('createMetaphorRuntime')
++ replace('alpha:e.seeThrough','alpha:e.seeThrough||!!xrParent(e.host,\'[data-testid="player-visual-surface"]\')')
++ replace('e.host.appendChild(t);','e.host.appendChild(t);if(xrParent(t,\'[data-testid="player-visual-surface"]\'))this.xrSky=xrPanorama(t);')
++ replace('this.renderer.dispose()', 'this.xrSky?.close(),this.renderer.dispose()')
++ replace('uniform float uSeeThrough;', 'uniform float uSeeThrough; uniform float uXRText;')
++ replace('uSeeThrough:{value:+!!e.seeThrough}', 'uXRText:{value:0},uSeeThrough:{value:+!!e.seeThrough}')
++ replace('gl_FragColor = vec4(clamp(color,', '''if(uXRText>0.5) alpha=max(max(ink,accent),max(dots,mark))*smoothstep(0.0,0.09,max(field.r,max(field.g,field.b)));
++    gl_FragColor = vec4(clamp(color,''')
++ i=t.index('this.renderer.setRenderTarget(this.fieldTarget),this.renderer.setClearColor')
++ j=t.index('}};export',i)
++ t=t[:i]+'''(()=>{const paint=()=>{'''+t[i:j]+'''};
++ const sky=this.xrSky,glyph=d.mesh;
++ if(!sky?.active)return paint();
++ const visible=glyph?.visible;
++ try{
++   if(glyph)glyph.visible=false;
++   paint();
++   if(glyph)glyph.visible=visible;
++   if(!sky.present(this.renderer.domElement))return paint();
++   this.shapeGeometry.instanceCount=0;
++   x.uXRText.value=1;
++   x.uFlood.value=0;
++   paint();
++ }finally{
++   if(glyph)glyph.visible=visible;
++   x.uXRText.value=0;
++   this.shapeGeometry.instanceCount=b;
++ }
++ })()'''+t[j:]
++ put('createMetaphorRuntime',host+t)
++ t=read('nebbiaPrograms')
++ replace('uniform sampler2D uMask, uDrop, uField;', 'uniform int uXRPass; uniform sampler2D uMask, uDrop, uField;')
++ replace('float th = 0.3 + (fine','if(uXRPass==1)m=0.0;\n  float th = 0.3 + (fine')
++ replace('float clear = smoothstep(th - 0.05 - 0.12 * melt, th + 0.06 + 0.06 * melt, m);','''float clear = smoothstep(th - 0.05 - 0.12 * melt, th + 0.06 + 0.06 * melt, m);
++  if(uXRPass==2){
++    float edge=4.0*clear*(1.0-clear);
++    vec3 frost=mix(vec3(0.96,0.98,1.0),vec3(0.09,0.16,0.23),edge);
++    outColor=vec4(frost*clear,clear);
++    return;
++  }''')
++ put('nebbiaPrograms',t)
++ t=read('VisualizerNebbia')
++ replace('alpha:t,preserveDrawingBuffer:!1','alpha:t||!!xrParent(e,\'[data-testid="player-visual-surface"]\'),preserveDrawingBuffer:!1')
++ replace('this.U=et(e,t,Ze),','this.U=et(e,t,Ze),this.xrPass=e.getUniformLocation(t,"uXRPass"),')
++ replace('e.host.appendChild(this.canvas);try','e.host.appendChild(this.canvas);if(xrParent(this.canvas,\'[data-testid="player-visual-surface"]\'))this.xrSky=xrPanorama(this.canvas);try')
++ replace('this.gl.destroy(),this.canvas.remove()', 'this.xrSky?.close(),this.gl.destroy(),this.canvas.remove()')
++ replace('o.drawArrays(o.TRIANGLE_STRIP,0,4),o.bindVertexArray(null)}setFlakeAtlas','''(()=>{
++  const draw=()=>o.drawArrays(o.TRIANGLE_STRIP,0,4);
++  if(!this.xrSky?.active||this.seeThrough||this.xrPass==null)return draw();
++  try{
++   o.uniform1i(this.xrPass,1);draw();
++   o.uniform1i(this.xrPass,this.xrSky.present(this.canvas)?2:0);
++   draw();
++  }finally{o.uniform1i(this.xrPass,0)}
++ })(),o.bindVertexArray(null)}setFlakeAtlas''')
++ replace('this.gl.render(this.mask.ctx','this.gl.xrSky=this.xrSky,this.gl.render(this.mask.ctx')
++ put('VisualizerNebbia',host+t)
++ t=read('createTemperaPixiRuntime')
++ replace('Yr=(e,t,n,r)=>u(e,t,a(n.textureResolution,r))','''Yr=(e,t,n,r,host)=>{
++ const normal=u(e,t,a(n.textureResolution,r));
++ if(!xrParent(host,'[data-testid="player-visual-surface"]'))return normal;
++ return Math.max(normal,Math.min(2,2560/e,1600/t));
++}''')
++ replace('Yr(o,s,t.tuning,t.renderScale)','Yr(o,s,t.tuning,t.renderScale,t.host)')
++ replace('e,this.options.renderScale)}resizeToHost','e,this.options.renderScale,this.options.host)}resizeToHost')
++ replace('   hide(back);','''   hide(back);
++   if(kind==='Tempera'){
++     // Difference filters require an opaque backdrop, which now lives on the sphere.
++     const saved=[];
++     const suspend=node=>{if(node?.filters?.length){saved.push([node,node.filters]);node.filters=null;}};
++     try{
++       runtime.sceneCache.forEach(scene=>{
++         suspend(scene.container);
++         for(const shot of scene.shots)suspend(shot.textLayer);
++       });
++       return original.apply(this,args);
++     }finally{for(const [node,filters] of saved)node.filters=filters;}
++   }''')
++ replace('fn=(e,t)=>e.postProcessTextureCompression?pn(t):`inherit`','fn=(e,t)=>!document.getElementById("folia-xr-atlas")&&e.postProcessTextureCompression?pn(t):`inherit`')
++ replace('mn=(e,t)=>(e.postProcessTextureCompression?pn(t):t)*.5','mn=(e,t)=>document.getElementById("folia-xr-atlas")?t:(e.postProcessTextureCompression?pn(t):t)*.5')
++ put('createTemperaPixiRuntime',t)
++ put('bootstrap',once(read('bootstrap'),'panel.xrSpace = 11;', 'panel.xrSpace = 12;'))
++ sw=z.read('assets/public/sw.js').decode()
++ for n,b in changes.items():
++  if not n.endswith('.js'):continue
++  sw,k=re.subn(r'(url:"'+re.escape(n[14:])+r'",revision:)(null|"[^"]+")',lambda m:m[1]+'"'+sha(b)+'"',sw)
++  assert k==1,n
++ changes['assets/public/sw.js']=sw.encode()
++from pathlib import Path
++import re
+--- outputs/sharp/Build.py
++++ outputs\quiet\Build.py
+@@ -1,50 +1,38 @@
+ from pathlib import Path
+ import zipfile,hashlib,copy,struct,io,re,sys
+ from elftools.elf.elffile import ELFFile
+-p=Path('outputs/sharp');w=Path('work/sharp');w.mkdir(exist_ok=True)
+-apk=Path('outputs/Folia360-611-Town.apk')
++p=Path('outputs/quiet');w=Path('work/quiet');w.mkdir(exist_ok=True)
++apk=Path('outputs/Folia360-612-HD.apk')
+ sha=lambda b:hashlib.sha256(b).hexdigest()
+-assert sha(apk.read_bytes())=='70eef9adcd28e2ad8132f2aa005c2a8358835f67edeb246f0bb08d7ce3a7d6f6'
++assert sha(apk.read_bytes())=='4d734c739b9e54ecab5c3f8bc1fc17e6263081f7e902b493938f65d60cb84620'
+ z=zipfile.ZipFile(apk)
+ def once(s,a,b):
+  assert s.count(a)==1,a
+  return s.replace(a,b)
+ name='lib/arm64-v8a/libfolia_xr.so'
+ b=z.read(name)
+-def shader(tag):
+- i=b.index(tag);return b[b.rindex(b'#version',0,i):b.index(b'\0',i)]
+-old=shader(b'gl_InstanceID')
+-new=old.decode().replace('\r','').replace('    ','').replace('const float radius=2.12;', '').replace('radius','2.12')
+-new=once(new,'gl_Position.z=0.;','gl_Position.z=0.;if(panelSize.x<0.)sky=(sky-.5)*vec2(4.6199892,4.1066571)+.5;')
+-assert len(new)<=len(old),(len(new),len(old))
+-linked=once(b,old,new.encode().ljust(len(old)))
+-for key,tag in [('base.vert',b'gl_InstanceID'),('pack.vert',b'uv.y*638.'),('pack.frag',b'uniform vec3 baseColor;'),('eq.vert',b'sky=vec2(gl_VertexID'),('eq.frag',b'vec2 mirrorTile'),('draw.frag',b'frag=texture(atlas,sky)')]:
+- (w/key).write_bytes(shader(tag))
+-(w/'sharp.vert').write_text(new,newline='\n')
++linked=b
+ ds=ELFFile(io.BytesIO(b)).get_section_by_name('.dynstr')
+ a=ds.data()
+-for orig,dst in [(b'glDrawArraysInstanced',b'fwSphere'),(b'glTexStorage2D',b'fwStorage')]:
++for orig,dst in [(b'xrSyncActions',b'fwSync'),(b'xrGetActionStateBoolean',b'fwBool'),(b'xrGetActionStateFloat',b'fwFloat')]:
+  a=once(a,b'\0'+orig+b'\0',b'\0'+dst.ljust(len(orig),b'\0')+b'\0')
+ i=ds['sh_offset'];linked=linked[:i]+a+linked[i+len(a):]
+ def section(data,k):return ELFFile(io.BytesIO(data)).get_section_by_name(k).data()
+ for k in ['.text','.dynsym']:assert section(b,k)==section(linked,k)
+ (w/'libfolia_xr.so').write_bytes(linked)
+ (w/'libopenxr_loader.so').write_bytes(z.read('lib/arm64-v8a/libopenxr_loader.so'))
+-s=Path('outputs/loop/FrameLoop.cpp').read_text()
+-s='#include "Sky.h"\n'+s
+-s=once(s,'    loop={};audit={};','    loop={};audit={};detailSky={};')
+-s=once(s,'    // Folia', '    if(mode==GL_TRIANGLES&&first==0&&count==3&&detailSky.triangle())return;\n    // Folia')
+-s=once(s,'    return eglMakeCurrent','    if(ctx==EGL_NO_CONTEXT)detailSky={};\n    return eglMakeCurrent')
+-(w/'Loop.cpp').write_text(s)
+ if len(sys.argv)==1:sys.exit(0)
+ wall=(w/'libfoliawall.so').read_bytes()
+ def symbols(data):return {s.name for s in ELFFile(io.BytesIO(data)).get_section_by_name('.dynsym').iter_symbols() if s.entry.st_shndx!='SHN_UNDEF'}
+-assert {'fwStorage','fwSphere','fwPanel','fwViews','fwSpace','fwAction','fwContext','fwEnd'}<=symbols(wall)
++assert {'fwStorage','fwSphere','fwPanel','fwViews','fwSpace','fwAction','fwContext','fwEnd','fwSync','fwBool','fwFloat'}<=symbols(wall)
+ code=lambda v:struct.pack('<HBBI',8,0,16,v)
+-changes={name:linked,'lib/arm64-v8a/libfoliawall.so':wall,'AndroidManifest.xml':once(z.read('AndroidManifest.xml'),code(611),code(612))}
++changes={'classes2.dex':(w/'classes2.dex').read_bytes(),name:linked,'lib/arm64-v8a/libfoliawall.so':wall,'AndroidManifest.xml':once(z.read('AndroidManifest.xml'),code(612),code(613))}
++from Visual import web
++web(z,changes,p,sha,once)
+ with zipfile.ZipFile(w/'unsigned.apk','w') as target:
+  for f in z.infolist():
+   if f.filename in ['META-INF/FOLIA360.SF','META-INF/FOLIA360.RSA','META-INF/MANIFEST.MF']:continue
+   g=copy.copy(f);g.extra=b''
+   target.writestr(g,changes[g.filename] if g.filename in changes else z.read(g.filename))
+-print('BUILD_PASS unchanged engine text, DEX, web; new sky',sha(linked))
++print('BUILD_PASS unchanged engine text; updated web; quiet',sha(linked))
++

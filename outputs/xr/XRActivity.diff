@@ -1,0 +1,50 @@
+--- a/XRActivity.java
++++ b/XRActivity.java
+@@ -413,7 +413,31 @@
+ 
+     private native void handPermissionXR(long j, boolean z);
+ 
++    private final WallLink wallLink = new WallLink();
++
++    private int wallFrameXR(float yaw,float halfFov,float offset) {
++        int n=wallLink.prepare(yaw,halfFov,offset);
++        if(n<0&&wallLink.held()>=0){
++            onXRInput(3,0,0,0);
++            wallLink.unlock();
++        }
++        return n;
++    }
++    private void wallDrawXR(float[] matrix) {wallLink.draw(matrix);}
++    private boolean wallInputXR(int action,float ox,float oy,float oz,float dx,float dy,float dz,float scroll) {
++        int before=wallLink.held();
++        float[] p=wallLink.point(action,ox,oy,oz,dx,dy,dz);
++        if(p==null){
++            if(before>=0&&(action==1||action==3))onXRInput(3,0,0,0);
++            return false;
++        }
++        onXRInput(action,p[1],p[2],scroll);
++        return true;
++    }
++    private void wallCloseXR(){wallLink.close();}
++
+     private boolean initTextureXR(int i, int i2) {
++        wallLink.init(i,i2);
+         try {
+             this.texture = new SurfaceTexture(i);
+             if (Build.VERSION.SDK_INT < 29 || i2 == 0) {
+@@ -440,6 +464,7 @@
+             if (surfaceTexture == null) return false;
+             surfaceTexture.updateTexImage();
+             surfaceTexture.getTransformMatrix(fArr);
++            wallLink.latch(z,fArr);
+             return true;
+         } catch (RuntimeException unused) {
+             return false;
+@@ -760,6 +785,7 @@
+             }
+             fArr = fArr2;
+         }
++        wallLink.publish(this.state,this.stage.direct&&!this.split,this.capture.width,i);
+         int iSubmitXR = submitXR(this.session, this.capture.width, i, iCompose, this.split, this.stage.base, this.stage.buffers[this.writeSlot], i2, "player".equals(this.state.optString("view")), this.split && this.state.optBoolean("xrIsolated"), this.state.optInt("xrSong"), this.state.optInt("xrLine"), this.state.optBoolean("xrArchive") ? (float) this.state.optDouble("xrProgress", 0.0d) : -1.0f, fArr, this.state.optBoolean("playing"), playbackBar());
+         if (iSubmitXR < 0) {
+             stopXR(this.session);

@@ -1,0 +1,82 @@
+--- a/XRActivity.java
++++ b/XRActivity.java
+@@ -413,12 +413,20 @@
+ 
+     private native void handPermissionXR(long j, boolean z);
+ 
++    private boolean linkedWall;
++    private boolean ringInput;
+     private final WallLink wallLink = new WallLink();
+ 
+     private int wallFrameXR(float yaw,float halfFov,float offset) {
+-        int n=wallLink.prepare(yaw,halfFov,offset);
++        int n=-1;
++        try {
++            if(halfFov>0)n=wallLink.prepare(yaw,halfFov,offset);
++        }catch(IllegalArgumentException|IllegalStateException err){
++            Log.w(TAG,"Wall frame rejected",err);
++        }
++        ringInput=n>=0;
+         if(n<0&&wallLink.held()>=0){
+-            onXRInput(3,0,0,0);
++            sendInput(3,0,0,0);
+             wallLink.unlock();
+         }
+         return n;
+@@ -428,13 +436,17 @@
+         int before=wallLink.held();
+         float[] p=wallLink.point(action,ox,oy,oz,dx,dy,dz);
+         if(p==null){
+-            if(before>=0&&(action==1||action==3))onXRInput(3,0,0,0);
++            if(before>=0&&(action==1||action==3))sendInput(3,0,0,0);
+             return false;
+         }
+-        onXRInput(action,p[1],p[2],scroll);
++        if(action>=0)sendInput(action,p[1],p[2],scroll);
+         return true;
+     }
+-    private void wallCloseXR(){wallLink.close();}
++    private void wallCloseXR(){
++        if(wallLink.held()>=0)sendInput(3,0,0,0);
++        ringInput=false;
++        wallLink.close();
++    }
+ 
+     private boolean initTextureXR(int i, int i2) {
+         wallLink.init(i,i2);
+@@ -561,6 +573,11 @@
+     }
+ 
+     private void onXRInput(int i, float f, float f2, float f3) {
++        if(ringInput&&(i==0||i==1||i==2||i==3||i==8))return;
++        sendInput(i,f,f2,f3);
++    }
++
++    private void sendInput(int i, float f, float f2, float f3) {
+         this.inputQueue.post(this.session, i, f, f2, f3, SystemClock.uptimeMillis());
+     }
+ 
+@@ -1084,7 +1101,9 @@
+             return;
+         }
+         try {
++            System.loadLibrary("foliawall");
+             System.loadLibrary("folia_xr");
++            linkedWall=true;
+             this.triedGpu = false;
+             this.stage = null;
+             this.lastCopy = 0L;
+@@ -1401,7 +1420,12 @@
+         sessionLock.acquireUninterruptibly();
+         int result = -1;
+         try {
+-            result = runSession(j);
++            boolean opened=linkedWall&&FramePort.start(this);
++            try {
++                result = runSession(j);
++            } finally {
++                if(opened)FramePort.stop();
++            }
+         } finally {
+             sessionLock.release();
+             final int status = result;

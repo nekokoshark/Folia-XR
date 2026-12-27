@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><style id="folia-xr-atlas"></style>
+<div data-testid="player-visual-surface"><div data-folia-xr-pass><div data-visualizer-style="machi"><div id="host" style="position:relative;width:384px;height:240px"></div></div></div></div>
+<pre id="status">PENDING</pre>
+<script type="module">
+try{
+ const {MachiRuntime}=await import('/assets/createMachiRuntime-DhBX6aJ-.js');
+ const {nt:defaults}=await import('/assets/registry-BmB2RY9Y.js');
+ const host=document.querySelector('#host'),html=document.documentElement;
+ function check(ok,msg){if(!ok)throw Error(msg)}
+ const sky=()=>document.querySelector('[data-xr-sky]');
+ const motion={get:()=>0,on:()=>()=>{}};
+ const theme={name:'Fixture',backgroundColor:'#101421',primaryColor:'#fffbfe',secondaryColor:'#a0b0d0',accentColor:'#7dbbee',fontFamily:'sans-serif',animationIntensity:'normal',wordColors:[],lyricsIcons:[]};
+ const results=[];
+ for(const scene of ['konbini','station','kowloon']){
+ const town=await MachiRuntime.create({host,theme,tuning:{...defaults,scene,weather:'clear'},renderQuality:{scale:1,antialias:false},song:{seed:'fixture',lines:[],title:'XR',artist:'Test',album:'',isInstrumental:true},paused:true,staticMode:true,showText:true,audioBands:motion,audioPower:motion,currentTime:motion,previewMode:false,transparent:false,fallbackIcons:[],signal:new AbortController().signal,onSceneShown:()=>{},onContextLost:()=>{}});
+ const source=town.renderer.domElement;
+ town.fade=1;town.renderFrame(performance.now());
+ check(sky()&&sky().width===source.width&&source.style.opacity==='0','sky handoff');
+ const pixels=sky().getContext('2d').getImageData(0,0,sky().width,sky().height).data;
+ const colors=new Set();for(let i=0;i<pixels.length;i+=124)colors.add(pixels[i]*65536+pixels[i+1]*256+pixels[i+2]);
+ check(colors.size>10,'empty scene '+colors.size);
+ html.setAttribute('data-folia-xr-passthrough','true');await Promise.resolve();town.renderFrame(performance.now());
+ check(!sky()&&!host.querySelector('[data-xr-town-board]')&&source.style.opacity==='0','passthrough card');
+ const sign=town.stage.signs.screen,old=sign.target;
+ sign.target={kind:'line'};town.xrTown.present();check(host.querySelector('[data-xr-town-board]')?.width===sign.slot.canvas.width,'sign atlas');
+ sign.target=old;
+ html.removeAttribute('data-folia-xr-passthrough');await Promise.resolve();town.renderFrame(performance.now());
+ check(sky()&&!host.querySelector('[data-xr-town-board]'),'resume');
+ host.parentElement.setAttribute('inert','');await Promise.resolve();town.renderFrame(performance.now());
+ check(!sky()&&source.style.opacity!=='0','inactive');
+ host.parentElement.removeAttribute('inert');town.destroy();
+ check(!sky()&&!host.querySelector('canvas'),'cleanup');
+ results.push(scene+':'+colors.size);
+ }
+ document.querySelector('pre').textContent='TOWN_PASS '+results.join(' ')+' passthrough=1 restore=1 cleanup=1';
+}catch(e){document.querySelector('pre').textContent=e.stack||String(e)}
+</script>

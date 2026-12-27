@@ -1,0 +1,296 @@
+--- a/BridgeRecovery.java
++++ b/BridgeRecovery.java
+@@ -1,6 +1,6 @@
+ package top.izuna.foliamajor;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ final class BridgeRecovery {
+     static final String JS = "// SPDX-License-Identifier: AGPL-3.0-only\n// Called once by the Activity when an older XR bridge is still in control.\n(()=>{\n    if(location.hostname!==\"localhost\" || window.__foliaXRRefreshing)return;\n    const snapshot=window.__foliaXRState?.(false,false,true,true,1);\n    // Refresh any earlier revision of the XR bridge and its cached scripts.\n    if(!snapshot || (snapshot.xrSpace===11 && \"xrSource\" in snapshot && Number.isInteger(snapshot.xrLine) &&\n            typeof window.__foliaXRTargets===\"function\"))return;\n    window.__foliaXRRefreshing=true;\n    let reloading=false;\n    const reload=()=>{\n        if(reloading)return;\n        reloading=true;\n        location.reload();\n    };\n    const worker=navigator.serviceWorker;\n    if(!worker?.controller){reload();return}\n    worker.addEventListener(\"controllerchange\",reload,{once:true});\n    // The worker may have finished updating before the bridge was probed.\n    setTimeout(reload,6000);\n    worker.getRegistration(\"/\").then(reg=>reg?.update()).catch(()=>{});\n})();\n";
+ 
+--- a/CaptureLayout.java
++++ b/CaptureLayout.java
+@@ -1,6 +1,6 @@
+ package top.izuna.foliamajor;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ final class CaptureLayout {
+     static final int H = 1600;
+     static final int SPLIT_H = 4000;
+--- a/FrameBudget.java
++++ b/FrameBudget.java
+@@ -1,6 +1,6 @@
+ package top.izuna.foliamajor;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ final class FrameBudget {
+     private long activeUntil;
+     private long coolAfter;
+--- a/GpuPanel.java
++++ b/GpuPanel.java
+@@ -19,7 +19,7 @@
+ import android.webkit.WebView;
+ import android.widget.FrameLayout;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ class GpuPanel {
+     private static final int COMPACT = 1728;
+     static final int H = 1600;
+@@ -70,7 +70,7 @@
+             handler.post(new Runnable() { // from class: top.izuna.foliamajor.GpuPanel$2$$ExternalSyntheticLambda0
+                 @Override // java.lang.Runnable
+                 public final void run() {
+-                    this.f$0.m2lambda$onComplete$0$topizunafoliamajorGpuPanel$2(i, j);
++                    AnonymousClass2.this.m2lambda$onComplete$0$topizunafoliamajorGpuPanel$2(i, j);
+                 }
+             });
+         }
+@@ -266,7 +266,7 @@
+         this.texture.setOnFrameAvailableListener(new SurfaceTexture.OnFrameAvailableListener() { // from class: top.izuna.foliamajor.GpuPanel$$ExternalSyntheticLambda0
+             @Override // android.graphics.SurfaceTexture.OnFrameAvailableListener
+             public final void onFrameAvailable(SurfaceTexture surfaceTexture2) {
+-                this.f$0.m0lambda$start$0$topizunafoliamajorGpuPanel(surfaceTexture2);
++                GpuPanel.this.m0lambda$start$0$topizunafoliamajorGpuPanel(surfaceTexture2);
+             }
+         }, handler);
+         this.surface = new Surface(this.texture);
+@@ -283,12 +283,12 @@
+         if (virtualDisplayCreateVirtualDisplay == null) {
+             throw new IllegalStateException("Virtual display unavailable");
+         }
+-        Presentation presentation = new Presentation(activity, this.display.getDisplay(), R.style.Theme.Material.NoActionBar.Fullscreen);
++        Presentation presentation = new Presentation(activity, this.display.getDisplay(), R.style.Theme_Material_NoActionBar_Fullscreen);
+         this.presentation = presentation;
+         presentation.setOnDismissListener(new DialogInterface.OnDismissListener() { // from class: top.izuna.foliamajor.GpuPanel$$ExternalSyntheticLambda1
+             @Override // android.content.DialogInterface.OnDismissListener
+             public final void onDismiss(DialogInterface dialogInterface) {
+-                this.f$0.m1lambda$start$1$topizunafoliamajorGpuPanel(dialogInterface);
++                GpuPanel.this.m1lambda$start$1$topizunafoliamajorGpuPanel(dialogInterface);
+             }
+         });
+         Window window = this.presentation.getWindow();
+--- a/HardwarePanel.java
++++ b/HardwarePanel.java
+@@ -13,7 +13,7 @@
+ import android.webkit.WebView;
+ import android.widget.FrameLayout;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ final class HardwarePanel extends GpuPanel {
+     private final Runnable discard;
+     private int drawing;
+@@ -143,7 +143,7 @@
+         this.texture.setOnFrameAvailableListener(new SurfaceTexture.OnFrameAvailableListener() { // from class: top.izuna.foliamajor.HardwarePanel$$ExternalSyntheticLambda0
+             @Override // android.graphics.SurfaceTexture.OnFrameAvailableListener
+             public final void onFrameAvailable(SurfaceTexture surfaceTexture) {
+-                this.f$0.m3lambda$start$0$topizunafoliamajorHardwarePanel(surfaceTexture);
++                HardwarePanel.this.m3lambda$start$0$topizunafoliamajorHardwarePanel(surfaceTexture);
+             }
+         }, handler);
+         this.surface = new Surface(this.texture);
+--- a/SourceMark.java
++++ b/SourceMark.java
+@@ -1,6 +1,6 @@
+ package top.izuna.foliamajor;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ final class SourceMark {
+     private SourceMark() {
+     }
+--- a/Stage.java
++++ b/Stage.java
+@@ -15,7 +15,7 @@
+ import org.json.JSONArray;
+ import org.json.JSONObject;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ final class Stage {
+     static final int ATLAS_H = 3744;
+     static final int BELOW = 1601;
+--- a/SurfaceGate.java
++++ b/SurfaceGate.java
+@@ -1,6 +1,6 @@
+ package top.izuna.foliamajor;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ final class SurfaceGate {
+     private static final long DRAW_NOTICE_MS = 500;
+     private static final int LATE_MS = 67;
+--- a/TouchQueue.java
++++ b/TouchQueue.java
+@@ -1,6 +1,6 @@
+ package top.izuna.foliamajor;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ final class TouchQueue {
+     private final int move;
+     private Event pending;
+--- a/XRActivity.java
++++ b/XRActivity.java
+@@ -36,7 +36,7 @@
+ import org.json.JSONException;
+ import org.json.JSONObject;
+ 
+-/* JADX INFO: loaded from: F:\Temp\FoliaXR-Panorama-20261226\recovered-xr-bridge\classes2.dex */
++// Recovered from Folia XR classes2.dex, AGPL-3.0-only
+ public final class XRActivity extends MainActivity {
+     private static final int ASK_EYE = 104;
+     private static final int ASK_HAND = 105;
+@@ -133,7 +133,7 @@
+         }, new TouchQueue.Sink() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda9
+             @Override // top.izuna.foliamajor.TouchQueue.Sink
+             public final void dispatch(long j, int i, float f, float f2, float f3, long j2) {
+-                this.f$0.dispatchXRInput(j, i, f, f2, f3, j2);
++                XRActivity.this.dispatchXRInput(j, i, f, f2, f3, j2);
+             }
+         });
+         this.budget = new FrameBudget();
+@@ -144,7 +144,7 @@
+         this.changed = new ViewTreeObserver.OnDrawListener() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda10
+             @Override // android.view.ViewTreeObserver.OnDrawListener
+             public final void onDraw() {
+-                this.f$0.m5lambda$new$0$topizunafoliamajorXRActivity();
++                XRActivity.this.m5lambda$new$0$topizunafoliamajorXRActivity();
+             }
+         };
+         this.state = new JSONObject();
+@@ -152,7 +152,7 @@
+         this.pulse = new Choreographer.FrameCallback() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda11
+             @Override // android.view.Choreographer.FrameCallback
+             public final void doFrame(long j) {
+-                this.f$0.tick(j);
++                XRActivity.this.tick(j);
+             }
+         };
+         this.webLocation = new int[2];
+@@ -250,7 +250,7 @@
+             PixelCopy.request(window, new Rect(i4, i5, i4 + width, i5 + height), bitmap2, new PixelCopy.OnPixelCopyFinishedListener() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda1
+                 @Override // android.view.PixelCopy.OnPixelCopyFinishedListener
+                 public final void onPixelCopyFinished(int i6) {
+-                    this.f$0.m4lambda$copyWeb$7$topizunafoliamajorXRActivity(j, bitmap2, width, height, zOptBoolean, i2, i6);
++                    XRActivity.this.m4lambda$copyWeb$7$topizunafoliamajorXRActivity(j, bitmap2, width, height, zOptBoolean, i2, i6);
+                 }
+             }, this.ui);
+         } catch (IllegalArgumentException | IllegalStateException unused2) {
+@@ -437,18 +437,9 @@
+         GpuPanel gpuPanel = this.gpu;
+         try {
+             SurfaceTexture surfaceTexture = z ? this.secondTexture : this.texture;
+-            if (surfaceTexture == null) {
+-                if (z && gpuPanel != null && gpuPanel.hardware()) {
+-                    gpuPanel.latched();
+-                }
+-                return false;
+-            }
++            if (surfaceTexture == null) return false;
+             surfaceTexture.updateTexImage();
+             surfaceTexture.getTransformMatrix(fArr);
+-            if (!z || gpuPanel == null || !gpuPanel.hardware()) {
+-                return true;
+-            }
+-            gpuPanel.latched();
+             return true;
+         } catch (RuntimeException unused) {
+             return false;
+@@ -502,12 +493,12 @@
+                         this.gpu = new HardwarePanel(this.secondTexture, this.web, new HardwarePanel.Sink() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda2
+                             @Override // top.izuna.foliamajor.HardwarePanel.Sink
+                             public final boolean submit(GpuPanel gpuPanel) {
+-                                return this.f$0.onHardwareFrame(gpuPanel);
++                                return XRActivity.this.onHardwareFrame(gpuPanel);
+                             }
+                         }, new Runnable() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda3
+                             @Override // java.lang.Runnable
+                             public final void run() {
+-                                this.f$0.m6lambda$nextCapture$1$topizunafoliamajorXRActivity();
++                                XRActivity.this.m6lambda$nextCapture$1$topizunafoliamajorXRActivity();
+                             }
+                         });
+                         this.gpu.start(this, this.ui, zOptBoolean);
+@@ -556,7 +547,7 @@
+         this.ui.post(new Runnable() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda12
+             @Override // java.lang.Runnable
+             public final void run() {
+-                this.f$0.m7lambda$onXRPlayback$5$topizunafoliamajorXRActivity(j, z, f, f2, f3, f4, i);
++                XRActivity.this.m7lambda$onXRPlayback$5$topizunafoliamajorXRActivity(j, z, f, f2, f3, f4, i);
+             }
+         });
+     }
+@@ -795,7 +786,7 @@
+             this.web.evaluateJavascript("(()=>{window.__foliaXRBarMoved?.(" + this.barMoved + ");const s=window.__foliaXRState?.(" + this.immersive + "," + this.budget.hot() + "," + this.allowCopy + ",true," + sourceMode() + "," + string + ");if(s&&document.getElementById('folia-xr-alpha'))s.xrClear=true;if(s&&typeof window.__foliaXRTargets!=='function')s.xrLegacy=true;return s})()", new ValueCallback() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda0
+                 @Override // android.webkit.ValueCallback
+                 public final void onReceiveValue(Object obj) {
+-                    this.f$0.m8lambda$readPlayer$6$topizunafoliamajorXRActivity(j, jSONArrayOptJSONArray, (String) obj);
++                    XRActivity.this.m8lambda$readPlayer$6$topizunafoliamajorXRActivity(j, jSONArrayOptJSONArray, (String) obj);
+                 }
+             });
+         }
+@@ -814,7 +805,7 @@
+             this.web.evaluateJavascript("window.__foliaXRTargets?.()", new ValueCallback() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda5
+                 @Override // android.webkit.ValueCallback
+                 public final void onReceiveValue(Object obj) {
+-                    this.f$0.m9lambda$readTargets$4$topizunafoliamajorXRActivity(j3, j2, (String) obj);
++                    XRActivity.this.m9lambda$readTargets$4$topizunafoliamajorXRActivity(j3, j2, (String) obj);
+                 }
+             });
+         }
+@@ -1104,7 +1095,7 @@
+                 new Thread(new Runnable() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda7
+                     @Override // java.lang.Runnable
+                     public final void run() {
+-                        this.f$0.m11lambda$startSession$3$topizunafoliamajorXRActivity(jAllocateXR);
++                        XRActivity.this.m11lambda$startSession$3$topizunafoliamajorXRActivity(jAllocateXR);
+                     }
+                 }, "Folia-OpenXR").start();
+                 Choreographer.getInstance().postFrameCallback(this.pulse);
+@@ -1380,25 +1371,17 @@
+ 
+     /* JADX INFO: renamed from: lambda$startSession$3$top-izuna-foliamajor-XRActivity, reason: not valid java name */
+     /* synthetic */ void m11lambda$startSession$3$topizunafoliamajorXRActivity(final long j) {
+-        Semaphore semaphore = sessionLock;
+-        semaphore.acquireUninterruptibly();
++        // DEX 006e68: normal and exceptional exits are mutually exclusive.
++        sessionLock.acquireUninterruptibly();
++        int result = -1;
+         try {
+-            final int iRunSession = runSession(j);
+-            semaphore.release();
+-            Handler handler = this.ui;
+-            Runnable runnable = new Runnable() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda4
+-                @Override // java.lang.Runnable
+-                public final void run() {
+-                    this.f$0.m10lambda$startSession$2$topizunafoliamajorXRActivity(j, iRunSession);
+-                }
+-            };
++            result = runSession(j);
+         } finally {
+             sessionLock.release();
+-            final int i = -1;
+-            this.ui.post(new Runnable() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda4
+-                @Override // java.lang.Runnable
+-                public final void run() {
+-                    this.f$0.m10lambda$startSession$2$topizunafoliamajorXRActivity(j, i);
++            final int status = result;
++            this.ui.post(new Runnable() {
++                @Override public void run() {
++                    XRActivity.this.m10lambda$startSession$2$topizunafoliamajorXRActivity(j, status);
+                 }
+             });
+         }
+@@ -1451,7 +1434,7 @@
+         this.ui.post(new Runnable() { // from class: top.izuna.foliamajor.XRActivity$$ExternalSyntheticLambda6
+             @Override // java.lang.Runnable
+             public final void run() {
+-                this.f$0.requestNextPermission();
++                XRActivity.this.requestNextPermission();
+             }
+         });
+     }

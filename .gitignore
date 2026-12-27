@@ -1,0 +1,21 @@
+# Build artifacts / local secrets
+work/
+*.apk
+*.idsig
+*.dex
+*.so
+*.aar
+*.class
+*.obj
+*.exe
+*.zip
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key
+*.log
+*password*
+.env
+.env.*
+__pycache__/
