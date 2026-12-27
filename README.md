@@ -17,7 +17,7 @@
 
 本仓库保存目前可找到的实际开发源码、Java XR 桥、原生新增的全景墙渲染、网页动画适配脚本、构建脚本和测试。目录沿用开发时的 outputs/ 结构，便于追溯。
 
-这不是从零开始即可编译的完整 Android 工程：早期定制的原生 libfolia_xr.so 的原始工程仍缺失，部分历史构建步骤需要本地已有 APK 作为输入。不能把反编译分析或预编译库冒充成完整对应源码。待补齐原始 XR 工程、完整构建依赖和可复现流程后，再公开发布完整 APK。
+这不是从零开始即可编译的完整 Android 工程：早期定制的原生 libfolia_xr.so 的原始工程仍缺失，部分历史构建步骤需要本地已有 APK 作为输入。不能把反编译分析或预编译库冒充成完整对应源码。当前实验 APK 可在 [Release](https://github.com/nekokoshark/Folia-XR/releases/tag/v0.8.4-xr.30-614) 下载。原始 XR 工程、完整构建依赖和可复现流程仍有待补齐；目前的公开源码快照不能视为完整对应源码。
 
 ## 目录
 
@@ -31,3 +31,4 @@
 ## 许可
 
 遵循上游 AGPL-3.0，保留原作者、版权及第三方许可，参见 LICENSE、NOTICE.md、THIRD-PARTY-NOTICES.md 和 OpenXR-LICENSE.txt。
+
