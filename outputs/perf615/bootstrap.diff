@@ -1,0 +1,78 @@
+--- 
++++ 
+@@ -464,7 +464,7 @@
+     const html=document.documentElement,id="folia-xr-passthrough-style";
+     const old=document.getElementById(id);
+     if(!active){html.removeAttribute("data-folia-xr-passthrough");old?.remove();clearFoliaXRPassthroughBackings();foliaXRPassthroughPage="";return;}
+-    html.setAttribute("data-folia-xr-passthrough","true");
++    if(html.getAttribute("data-folia-xr-passthrough")!=="true")html.setAttribute("data-folia-xr-passthrough","true");
+     scanFoliaXRPassthroughBackings(view);
+     if(old||!document.head)return;
+     const node=document.createElement("style");node.id=id;
+@@ -502,7 +502,7 @@
+ }
+ function syncFoliaXRAtlas(enabled, hot, allowCopy, clear, playing) {
+     if (typeof document === "undefined") return false;
+-    syncFoliaXRDialogs(enabled);
++    if(enabled)syncFoliaXRDialogs(true);
+     const background = enabled && !clear &&
+         document.querySelector('[data-testid="player-visual-surface"] [data-visualizer-background]:not([inert])');
+     syncFoliaXRBudget(enabled, hot, background, playing);
+@@ -880,6 +880,39 @@
+     foliaXR360Backings=[...selected];
+ }
+ 
++// Folia360 UI invalidation-driven capture burst. No change to playback or pixel density.
++let foliaXRUiRoot=null,foliaXRUiObserver=null,foliaXRUiUntil=0;
++function foliaXRUiTouch(){foliaXRUiUntil=performance.now()+300;}
++function foliaXRUiRelevant(records){
++    return records.some(r=>r.type!=="attributes"||!r.attributeName?.startsWith("data-folia-xr-"));
++}
++function foliaXRUiActive(enabled){
++    const root=enabled&&!document.hidden?document.getElementById("root"):null;
++    if(root!==foliaXRUiRoot){
++        foliaXRUiObserver?.disconnect();
++        foliaXRUiRoot?.removeEventListener("scroll",foliaXRUiTouch,true);
++        foliaXRUiRoot?.removeEventListener("load",foliaXRUiTouch,true);
++        foliaXRUiRoot=null;foliaXRUiObserver=null;foliaXRUiUntil=0;
++        if(root){
++            foliaXRUiRoot=root;
++            foliaXRUiObserver=new MutationObserver(records=>{if(foliaXRUiRelevant(records))foliaXRUiTouch();});
++            foliaXRUiObserver.observe(root,{subtree:true,childList:true,characterData:true,attributes:true});
++            root.addEventListener("scroll",foliaXRUiTouch,true);
++            root.addEventListener("load",foliaXRUiTouch,true);
++            foliaXRUiTouch();
++        }
++    }
++    if(!root)return false;
++    if(foliaXRUiRelevant(foliaXRUiObserver.takeRecords()))foliaXRUiTouch();
++    if(performance.now()<foliaXRUiUntil)return true;
++    // Active CSS / Web Animations can change pixels without a DOM mutation.
++    // Query only outside the recent-change burst; never lower the old idle floor.
++    if(typeof root.getAnimations==="function"&&root.getAnimations({subtree:true}).some(a=>a.playState==="running"||a.pending)){
++        foliaXRUiTouch();return true;
++    }
++    return false;
++}
++
+ ;Object.defineProperty(window, "__foliaXRState", {
+     value: function foliaXRState(immersive = false, hot = false, allowCopy = true, compact = false, mode = 0, separated = []) {
+         const number = n => Number.isFinite(n) ? n : 0;
+@@ -906,6 +939,7 @@
+         const view = checking ? "check" : Kg.getState().view;
+         const playing = !checking && !!song && Gu(state) === G.PLAYING;
+         if (mode || !immersive) foliaXRObserve(!!(mode && immersive && playing && view === "player" && !P$()));
++        if(!mode||!immersive)foliaXRUiActive(false);
+         const passthrough = !!(mode && readFoliaXRPassthrough());
+         const clear = view === "player" && !!ra.getState().transparentPlayerBackground;
+         document.documentElement.toggleAttribute("data-folia-xr-player-clear",!!(clear||passthrough));syncFoliaXRBackground(!!mode || clear || passthrough);
+@@ -937,7 +971,8 @@
+             else { foliaXRBar = null; foliaXRBarRetry = 0; }
+             if (foliaXRBarMoved || foliaXRBarClip) clipFoliaXRBar(panel);
+             if (mode) {
+-                panel.xrSpace = 13;
++                panel.xrSpace = 14;
++                panel.xrUiActive = foliaXRUiActive(immersive && view !== "player" && !checking);
+                 if (checking) panel.xrChecking = true;
+                 panel.xrSong = foliaXRSong(song);
+                 panel.xrSource = ready ? mode : 0;
